@@ -14,8 +14,8 @@ Uma reinstalação só copia os projetos novos e nunca apaga o trabalho do aluno
 
 Copie a pasta `patch_2g45` e mude os arquivos. Um projeto tem:
 
-- `geometria.py`: as dimensões, numa fonte única, e a gravação do Gerber, do DXF e do
-  desenho cotado;
+- `geometria.py`: as dimensões, numa fonte única, e a gravação do Gerber e do desenho
+  cotado;
 - `simular.py`: as simulações no openEMS e os resultados esperados em `resultados/`;
 - `comparar.py`: a comparação da medição (Touchstone) com a simulação;
 - `LEIA-ME.md`: o roteiro para o aluno.

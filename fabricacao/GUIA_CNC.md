@@ -190,8 +190,8 @@ A diferença está no modo como o FlatCAM lê cada formato:
 - O FlatCAM lê cada polilinha fechada do DXF como uma **linha**, e todas as camadas juntas.
   Com uma linha, a isolação corta dos dois lados dela, isto é, também por dentro do patch.
 
-Por isso, use o Gerber no FlatCAM. O DXF serve para conferir o desenho no LibreCAD, para
-cotar e para outros programas de CAM.
+Por isso, use o Gerber no FlatCAM. Se você desenhar uma antena nova em DXF, passe o desenho
+para Gerber antes do FlatCAM, por exemplo no KiCad (seção 12).
 
 ---
 
@@ -311,6 +311,10 @@ muda a ressonância.
 A origem (0, 0) dos arquivos é o canto inferior esquerdo da placa. Na máquina, a origem vai
 para o mesmo ponto (seção 7).
 
+O arquivo do cobre tem quatro quadrados pequenos (0,3 mm) fora da placa, um em cada canto.
+São as **marcas de canto**. Elas ficam dentro do caminho da fresa de recorte e saem com
+ele. A seção 5.3 explica para que elas servem. Não apague as marcas.
+
 ### 5.2 Isolação com a fresa em V
 
 A fresa em V corta mais largo quando desce mais:
@@ -330,8 +334,13 @@ Com a ponta de 0,1 mm, o ângulo de 30° e a profundidade de 0,08 mm, a largura 
 ### 5.3 Remoção do cobre que sobra
 
 1. Selecione o objeto `F_Cu` e abra **Tools > NCC Tool** (*Non-Copper Clearing*).
-2. Em **Reference**, escolha **Reference Object** e depois o objeto `Edge_Cuts`. Assim, o
-   FlatCAM remove o cobre na placa inteira, e não só em volta do patch.
+2. Em **Selection**, deixe **Itself**. Em **Margin**, ponha 0. Com **Rest** marcado (passo 4),
+   o campo **Margin** fica junto da opção **Rest**: ponha 0 nele também.
+   - Com **Itself**, o FlatCAM remove o cobre dentro do menor polígono convexo que contém
+     todo o cobre do arquivo. As marcas de canto fazem este polígono cobrir a placa
+     inteira. Sem as marcas, sobra cobre nos cantos da placa.
+   - Não use **Reference Object** com o `Edge_Cuts`. Nesta opção, o FlatCAM usa só a área
+     comum ao cobre e ao contorno, e também sobra cobre nos cantos.
 3. Ponha duas ferramentas na tabela: a de topo de 0,8 mm e a fresa em V do passo anterior.
 4. Marque **Rest** (usinagem do resto). A fresa de 0,8 mm remove a maior parte. A fresa em V
    remove o cobre onde a de 0,8 mm não entra, como as fendas de 1 mm do inset.
@@ -343,9 +352,13 @@ Com a ponta de 0,1 mm, o ângulo de 30° e a profundidade de 0,08 mm, a largura 
 1. Abra **Tools > Cutout Tool** e escolha o objeto `Edge_Cuts`.
 2. Escolha a fresa de 1,5 a 2 mm, a profundidade total de −1,7 mm e **Multi-Depth** com
    0,4 mm por passe.
-3. Em **Gap type** (as pontes que seguram a placa), escolha **TB**. As pontes ficam nas
-   bordas de cima e de baixo, e a borda do conector fica sem ponte.
-4. Use pontes de 1,5 mm e clique em **Generate Geometry** (recorte retangular).
+3. Em **Margin**, ponha 0. O valor padrão (0,1 mm) deixa a placa com 45,2 x 32,2 mm.
+4. Em **Gap type**, escolha **Bridge** (pontes que seguram a placa).
+5. Em **Gaps**, escolha **TB**. As pontes ficam nas bordas de cima e de baixo, e a borda do
+   conector fica sem ponte.
+6. Em **Gap size**, ponha 1,5 mm.
+7. Clique no segundo botão **Generate Geometry**, o do ícone de retângulo (recorte
+   retangular).
 
 Numa antena com conector de borda, a borda do conector tem de ficar reta e limpa. Não ponha
 ponte nesta borda.
@@ -548,6 +561,7 @@ fresa em V desceu fundo demais: diminua a profundidade ou confira o mapa de altu
 | Sintoma | Causa provável | O que fazer |
 |---|---|---|
 | A fresa não corta o cobre em uma parte da placa | sem mapa de altura, ou bolha na fita | faça o mapa de altura; cole a placa de novo |
+| Sobra cobre nos cantos da placa | a remoção de cobre não usou **Itself**, ou o arquivo do cobre ficou sem as marcas de canto | refaça a seção 5.3 com **Itself** e o `F_Cu.gbr` original |
 | A fresa corta fundo demais em uma parte da placa | o mesmo | o mesmo |
 | As linhas ficam mais finas que o desenho | fresa em V funda demais | diminua a profundidade; confira o ângulo e a ponta da fresa |
 | A fresa quebra logo no início | o spindle ainda não estava na rotação | aumente o *dwell*; confira a seção 4.3 |

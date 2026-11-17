@@ -25,6 +25,7 @@ from geometria import Antena  # noqa: E402
 A = Antena()
 DX, DY = A.placa_x / 2, A.placa_y / 2
 COBRE = [(x + DX, y + DY) for x, y in A.poligono()]  # origem no canto inferior esquerdo
+MARCAS = [[(x + DX, y + DY) for x, y in m] for m in A.marcas()]
 PLACA = box(0, 0, A.placa_x, A.placa_y)
 BRUTA = (-5, -5, 60, 45)  # placa de FR-4 antes do corte: x0, y0, largura, altura
 PROVA = (-3, -3)
@@ -57,6 +58,10 @@ def placa_na_mesa():
     _base(ax)
     ax.add_patch(Rectangle((0, 0), A.placa_x, A.placa_y, fc="none", ec="k", lw=1.2, ls="--"))
     ax.add_patch(Polygon(COBRE, fc=COR_COBRE, ec="#7a3f12"))
+    for m in MARCAS:
+        ax.add_patch(Polygon(m, fc=COR_COBRE, ec="#7a3f12", lw=0.5, zorder=4))
+    ax.annotate("marcas de canto\n(saem no recorte)", MARCAS[3][2], (47, 34.5), fontsize=8.5,
+                arrowprops=dict(arrowstyle="->"))
     ax.plot(0, 0, "o", color="crimson", ms=8, zorder=5)
     ax.annotate("origem X = 0, Y = 0\n(canto inferior esquerdo da antena)", (0, 0), (14, -10.5),
                 fontsize=8.5, color="crimson", arrowprops=dict(arrowstyle="->", color="crimson"))
@@ -176,9 +181,12 @@ def mapa_altura():
 def caminhos():
     """Ilustração simplificada do que cada arquivo de G-code corta."""
     cobre = SPolygon(COBRE)
+    marcas = unary_union([SPolygon(m) for m in MARCAS])
     v = 0.14
     iso = [cobre.buffer(v / 2 + i * 0.8 * v, join_style=2).exterior for i in range(2)]
-    area = PLACA.difference(cobre.buffer(v * 1.6, join_style=2))
+    # NCC com "Itself": o fecho convexo de todo o cobre (com as marcas), menos o cobre
+    fecho = unary_union([cobre, marcas]).convex_hull
+    area = fecho.difference(cobre.buffer(v * 1.6, join_style=2)).difference(marcas.buffer(0.3))
     grossa = area.buffer(-0.4, join_style=2)
     resto = area.difference(grossa.buffer(0.4, join_style=2))
     r = 1.0
@@ -192,6 +200,8 @@ def caminhos():
     for ax, tit in zip(axs.flat, titulos):
         _base(ax, cobre_bruto=False)
         ax.add_patch(Polygon(COBRE, fc=COR_COBRE, ec="none", alpha=0.9))
+        for m in MARCAS:
+            ax.add_patch(Polygon(m, fc=COR_COBRE, ec="none"))
         ax.add_patch(Rectangle((0, 0), A.placa_x, A.placa_y, fc="none", ec="k", ls="--", lw=0.7))
         ax.set_title(tit, fontsize=9)
         ax.tick_params(labelsize=7)

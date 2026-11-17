@@ -25,10 +25,8 @@ O trabalho tem duas etapas:
 
 | Arquivo | Para que serve |
 |---|---|
-| `gerber/patch_2g45-F_Cu.gbr`, `gerber/patch_2g45-Edge_Cuts.gbr` | **os arquivos para o FlatCAM**: cobre de cima e contorno da placa (veja o [guia da CNC](https://github.com/prof-davifr/lab-rf/blob/main/fabricacao/GUIA_CNC.md)) |
-| `gerber/patch_2g45-B_Cu.gbr` | cobre de baixo: plano de terra inteiro (não vai à fresa) |
-| `patch_2g45_gerber.zip` | os três Gerber num arquivo só |
-| `patch_2g45.dxf` | o mesmo desenho em DXF, para conferir e cotar no LibreCAD ou usar em outro CAM |
+| `gerber/patch_2g45-F_Cu.gbr` | **para o FlatCAM**: o cobre de cima (patch e linha) e as quatro marcas de canto |
+| `gerber/patch_2g45-Edge_Cuts.gbr` | **para o FlatCAM**: o contorno da placa, 45 x 32 mm |
 | `resultados/desenho_cotado.png` | dimensões, para conferir a placa com o paquímetro |
 | `resultados/resumo.md` | tabelas com os resultados esperados das duas etapas |
 | `resultados/s11_ar.s1p` | S11 simulado no ar, em Touchstone, para abrir no programa do VNA |
@@ -37,37 +35,21 @@ O trabalho tem duas etapas:
 | `resultados/s11_ar_variacoes.csv`, `s11_amostra.csv` | todas as curvas simuladas, para planilha |
 | `resultados/*.png` | gráficos dos resultados esperados |
 | `comparar.py` | compara as suas medições (`.s1p`) com a simulação e estima a água |
-| `geometria.py`, `simular.py` | geram o DXF e o Gerber e refazem a simulação |
+| `geometria.py`, `simular.py` | geram o Gerber e o desenho cotado e refazem a simulação |
 
 Não há arquivo de furação: o SMA de borda não precisa de furo.
 
-### O arquivo DXF
+### Os arquivos Gerber
 
-O DXF tem só a geometria. A fresa, a profundidade, o avanço e a compensação do raio da fresa
-são ajustes da sua máquina e ficam no programa de CAM.
+Os dois Gerber são todos os arquivos que a fabricação precisa. O
+[guia da CNC](https://github.com/prof-davifr/lab-rf/blob/main/fabricacao/GUIA_CNC.md) mostra como abrir os dois no FlatCAM e gerar o G-code.
 
-No FlatCAM, use o Gerber e não o DXF. O FlatCAM lê as polilinhas do DXF como linhas, e não
-como áreas; o [guia da CNC](https://github.com/prof-davifr/lab-rf/blob/main/fabricacao/GUIA_CNC.md#por-que-o-flatcam-recebe-o-gerber-e-não-o-dxf)
-explica o problema.
-
-- Formato DXF R12, que abre em qualquer programa de CAD ou CAM (LibreCAD, FreeCAD, Inkscape,
-  bCNC e outros). O LibreCAD abre DWG, mas grava só DXF. Os programas que leem DWG também
-  leem este DXF.
 - Unidade: milímetro. Origem (0, 0): canto inferior esquerdo da placa.
 - Vista de cima da face de cima. Não espelhe o desenho.
-- Todas as linhas são polilinhas fechadas, em três camadas:
-
-| Camada | Cor | O que é |
-|---|---|---|
-| `CONTORNO_PLACA` | branca ou preta (cor 7) | retângulo da placa, 45 x 32 mm (corte final) |
-| `COBRE_CIMA` | vermelha | contorno do patch com a linha: o cobre que **fica** |
-| `AREA_REMOVER` | azul | placa menos patch e linha: o cobre que **sai**, num polígono só |
-
-As camadas `COBRE_CIMA` e `AREA_REMOVER` têm linhas em comum. Use uma ou a outra, conforme o
-seu programa de CAM:
-
-- para um rebaixo (*pocket*) com a área que sai, use `AREA_REMOVER`;
-- para um desbaste em volta de ilhas, use `CONTORNO_PLACA` como limite e `COBRE_CIMA` como ilha.
+- A face de baixo é o plano de terra inteiro. Ela não vai à fresa e não tem arquivo.
+- As quatro **marcas de canto** (quadrados de 0,3 mm a 0,75 mm de cada canto, fora da
+  placa) fazem a remoção de cobre do FlatCAM cobrir a placa inteira. Elas ficam no caminho
+  da fresa de recorte e saem com ele.
 
 ## Material
 
@@ -249,10 +231,10 @@ O instalador do openEMS Lab já copia esta pasta para
 terminal (File > New > Terminal), entre na pasta com `cd projetos/patch_2g45` e rode:
 
 ```bash
-python geometria.py      # DXF, Gerber e desenho cotado (alguns segundos)
+python geometria.py      # Gerber e desenho cotado (alguns segundos)
 python simular.py        # 12 simulações e gráficos (de 30 a 90 minutos)
 ```
 
 Para mudar o sensor, mude os valores da classe `Antena` em `geometria.py`. Para mudar a
-amostra (espessura, er, gap), mude a classe `Amostra` em `simular.py`. A simulação, o DXF e o
-Gerber usam o mesmo polígono, então os três ficam sempre iguais.
+amostra (espessura, er, gap), mude a classe `Amostra` em `simular.py`. A simulação e o Gerber
+usam o mesmo polígono, então os dois ficam sempre iguais.
