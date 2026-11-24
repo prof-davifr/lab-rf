@@ -283,101 +283,276 @@ def gravar_curvas_csv(resultados, arquivo):
             w.writerow([f"{fi:.4f}"] + [f"{r.s11_db[i]:.3f}" for r in resultados])
 
 
-def _eixos_s11(ax, titulo, ymin):
-    ax.axhline(-10, color="r", lw=0.8, ls=":")
-    ax.axvspan(2.400, 2.4835, color="0.88", zorder=0, label="faixa ISM de 2,4 GHz")
-    ax.set_xlabel("frequência (GHz)")
-    ax.set_ylabel("|S11| (dB)")
-    ax.set_xlim(F_MIN, F_MAX)
-    ax.set_ylim(min(-35, ymin - 2), 0)
-    ax.grid(alpha=0.3)
-    ax.legend(fontsize=8, loc="lower left")
-    ax.set_title(titulo)
+# ==================================================================== gráficos
+
+CM = 1 / 2.54                                    # polegadas por cm (figsize)
+CORES = ["#0072B2", "#D55E00", "#009E73"]        # Okabe-Ito: legíveis com daltonismo
+COR_GRADE = "0.80"
+ISM = (2.400, 2.4835)                            # GHz
+VALORES_SMITH = [0.2, 0.5, 1, 2, 5]              # círculos de r e arcos de x da carta
+
+
+def _pyplot():
+    """O pyplot com o estilo dos gráficos: fonte serifada, marcas para dentro, 300 dpi."""
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({
+        "font.family": "serif",
+        "font.serif": ["STIXGeneral", "DejaVu Serif"],
+        "mathtext.fontset": "stix",
+        "font.size": 9,
+        "axes.labelsize": 9,
+        "legend.fontsize": 8,
+        "xtick.labelsize": 8,
+        "ytick.labelsize": 8,
+        "axes.linewidth": 0.6,
+        "xtick.direction": "in",
+        "ytick.direction": "in",
+        "xtick.top": True,
+        "ytick.right": True,
+        "xtick.minor.visible": True,
+        "ytick.minor.visible": True,
+        "xtick.major.width": 0.6,
+        "ytick.major.width": 0.6,
+        "xtick.minor.width": 0.4,
+        "ytick.minor.width": 0.4,
+        "legend.frameon": False,
+        "legend.handlelength": 2.6,
+        "savefig.dpi": 300,
+        "pdf.fonttype": 42,  # fontes embutidas no PDF, como pedem as revistas
+    })
+    return plt
+
+
+def _br(valor, formato):
+    """Número com vírgula decimal e sinal de menos tipográfico."""
+    return format(valor, formato).replace(".", ",").replace("-", "−")
+
+
+def _virgula(ax):
+    """Números dos eixos com vírgula decimal."""
+    from matplotlib.ticker import ScalarFormatter
+
+    class Virgula(ScalarFormatter):
+        def __call__(self, x, pos=None):
+            return super().__call__(x, pos).replace(".", ",")
+
+    ax.xaxis.set_major_formatter(Virgula())
+    ax.yaxis.set_major_formatter(Virgula())
+
+
+def _salvar(fig, arquivo):
+    """Grava o PNG (300 dpi) e, ao lado, o PDF vetorial para publicação."""
+    import matplotlib.pyplot as plt
+    arquivo = Path(arquivo)
+    opcoes = dict(bbox_inches="tight", pad_inches=0.03)
+    fig.savefig(arquivo, metadata={"Software": None}, **opcoes)
+    fig.savefig(arquivo.with_suffix(".pdf"), metadata={"CreationDate": None}, **opcoes)
+    plt.close(fig)
+
+
+def _eixos_s11(ax, ymin, xlim):
+    ax.axvspan(*ISM, color="0.90", lw=0, zorder=0, label="Faixa ISM de 2,4 GHz")
+    ax.axhline(-10, color="0.35", lw=0.6, ls=(0, (4, 3)), zorder=1)
+    ax.set_xlabel("Frequência (GHz)")
+    ax.set_ylabel(r"$|S_{11}|$ (dB)")
+    ax.set_xlim(*xlim)
+    ax.set_ylim(5 * np.floor((ymin - 1) / 5), 0)
+    ax.grid(color="0.92", lw=0.4)
+    ax.set_axisbelow(True)
+    _virgula(ax)
 
 
 def grafico_ar(nominal, variacoes, arquivo):
-    import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(8, 4.8))
+    plt = _pyplot()
+    fig, ax = plt.subplots(figsize=(14 * CM, 7 * CM))
     todas = np.array([r.s11_db for r in [nominal] + variacoes])
-    ax.fill_between(nominal.f, todas.min(0), todas.max(0), color="tab:blue", alpha=0.15,
-                    label="faixa esperada (variações)")
-    for r in variacoes:
-        ax.plot(r.f, r.s11_db, lw=0.8, ls="--", label=ROTULOS.get(r.nome, r.nome))
-    ax.plot(nominal.f, nominal.s11_db, "k", lw=2, label="nominal")
-    _eixos_s11(ax, "Etapa 1: antena no ar (S11 na entrada do SMA)", todas.min())
-    fig.tight_layout()
-    fig.savefig(arquivo, dpi=150)
-    plt.close(fig)
+    ax.plot(nominal.f, nominal.s11_db, "k", lw=1.6, zorder=4,
+            label=rf"Nominal ($\varepsilon_r$ = {_br(nominal.antena.er, 'g')})")
+    for r, cor, ls in zip(variacoes, CORES, ["--", "-.", (0, (1, 1.2))]):
+        ax.plot(r.f, r.s11_db, color=cor, lw=1.1, ls=ls, zorder=3,
+                label=ROTULOS_GRAFICO.get(r.nome, r.nome))
+    ax.fill_between(nominal.f, todas.min(0), todas.max(0), color=CORES[0], alpha=0.10, lw=0,
+                    zorder=2, label="Envoltória das variações")
+    _eixos_s11(ax, todas.min(), (2.2, 2.7))
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=3, columnspacing=1.2)
+    _salvar(fig, arquivo)
 
 
 def grafico_umidade(umidade, gaps, arquivo):
-    import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(8, 4.8))
-    cores = plt.cm.viridis_r(np.linspace(0.1, 0.95, len(umidade)))
-    for r, c in zip(umidade, cores):
-        ax.plot(r.f, r.s11_db, color=c, lw=2 if r.amostra.agua == 0 else 1.3,
-                label=f"{100 * r.amostra.agua:g} % de água")
-    for r, ls in zip(gaps, (":", "--")):
-        ax.plot(r.f, r.s11_db, color="0.4", lw=1, ls=ls,
-                label=f"seca, gap de {r.amostra.gap:g} mm")
+    plt = _pyplot()
+    fig, ax = plt.subplots(figsize=(14 * CM, 7.5 * CM))
+    azuis = plt.cm.Blues(np.linspace(0.40, 0.95, len(umidade) - 1))
+    for r, cor in zip(umidade, ["k"] + list(azuis)):
+        pct = _br(100 * r.amostra.agua, "g")
+        ax.plot(r.f, r.s11_db, color=cor, lw=1.4 if r.amostra.agua == 0 else 1.1, zorder=4,
+                label=f"{pct} % (seca)" if r.amostra.agua == 0 else f"{pct} %")
+    linhas_agua = ax.get_legend_handles_labels()
+    for r, cor, ls in zip(gaps, CORES[1:], ["--", "-."]):
+        ax.plot(r.f, r.s11_db, color=cor, lw=1.0, ls=ls, zorder=3,
+                label=f"Seca, gap de {_br(r.amostra.gap, 'g')} mm")
     ymin = min(r.s11_db.min() for r in umidade + gaps)
-    _eixos_s11(ax, "Etapa 2: antena sobre o revestimento (10 mm de polímero sobre metal, gap 3 mm)",
-               ymin)
-    fig.tight_layout()
-    fig.savefig(arquivo, dpi=150)
-    plt.close(fig)
+    _eixos_s11(ax, ymin, (2.35, 2.55))
+    from matplotlib.ticker import MultipleLocator
+    ax.xaxis.set_major_locator(MultipleLocator(0.05))
+    ax.xaxis.set_minor_locator(MultipleLocator(0.01))
+    h, l = ax.get_legend_handles_labels()
+    n = len(linhas_agua[0])
+    gap = _br(umidade[0].amostra.gap, "g")
+    leg = ax.legend(h[:n], l[:n], title=f"Água no polímero\n(gap de {gap} mm)", loc="upper left",
+                    bbox_to_anchor=(1.01, 1.0), alignment="left")
+    ax.add_artist(leg)
+    ax.legend(h[n:], l[n:], title="Outros casos", loc="lower left", bbox_to_anchor=(1.01, 0.0),
+              alignment="left")
+    _salvar(fig, arquivo)
 
 
 def grafico_calibracao(umidade, arquivo):
-    import matplotlib.pyplot as plt
+    plt = _pyplot()
     agua = np.array([100 * r.amostra.agua for r in umidade])
     f0 = np.array([r.ressonancia()[0] for r in umidade])
     smin = np.array([r.ressonancia()[1] for r in umidade])
-    fig, ax = plt.subplots(1, 2, figsize=(10, 4))
-    ax[0].plot(agua, 1e3 * (f0 - f0[0]), "o-")
-    ax[0].set_ylabel("deslocamento da ressonância (MHz)")
-    ax[0].set_title("A parte real da permissividade (e')")
-    ax[1].plot(agua, smin, "o-", color="tab:red")
-    ax[1].set_ylabel("|S11| mínimo (dB)")
-    ax[1].set_title("As perdas (e'')")
-    for a in ax:
-        a.set_xlabel("água no polímero (% do volume)")
-        a.grid(alpha=0.3)
-    fig.suptitle("Curvas de calibração simuladas (a referência é a amostra seca)")
-    fig.tight_layout()
-    fig.savefig(arquivo, dpi=150)
-    plt.close(fig)
+    df = 1e3 * (f0 - f0[0])
+    k, b = np.polyfit(agua, df, 1)
+    r2 = 1 - np.sum((df - (k * agua + b)) ** 2) / np.sum((df - df.mean()) ** 2)
+
+    # eixo de cima: er da mistura (CRIM), para ler a sensibilidade em permissividade
+    seca = umidade[0].amostra
+    v = np.linspace(-2, 2 * agua[-1] + 2, 400)
+    e1 = np.array([replace(seca, agua=x / 100).permissividade().real for x in v])
+
+    def para_er(x):
+        return np.interp(x, v, e1)
+
+    def para_agua(e):
+        return np.interp(e, e1, v)
+
+    fig, ax = plt.subplots(1, 2, figsize=(16 * CM, 6.5 * CM), layout="constrained")
+    xs = np.array([agua[0], agua[-1]])
+    ax[0].plot(xs, k * xs + b, color="0.45", lw=0.8, ls="--", zorder=2)
+    ax[0].plot(agua, df, "o", color=CORES[0], ms=4.5, mec="white", mew=0.6, zorder=3)
+    ax[0].text(0.96, 0.94, f"{_br(k, '.2f')} MHz por % de água\n$R^2$ = {_br(r2, '.4f')}",
+               transform=ax[0].transAxes, ha="right", va="top", fontsize=8)
+    ax[0].set_ylabel(r"$\Delta f_0$ (MHz)")
+    ax[1].plot(agua, smin, "o-", color=CORES[1], lw=1.0, ms=4.5, mec="white", mew=0.6)
+    ax[1].set_ylabel(r"$|S_{11}|$ na ressonância (dB)")
+    for a, letra in zip(ax, "ab"):
+        a.set_xlabel("Água no polímero (% vol.)")
+        a.set_title(f"({letra})", loc="left", fontsize=9)
+        a.tick_params(which="both", top=False)
+        a.grid(color="0.92", lw=0.4)
+        a.set_axisbelow(True)
+        _virgula(a)
+        topo = a.secondary_xaxis("top", functions=(para_er, para_agua))
+        topo.set_xlabel(r"$\varepsilon_r$ do polímero úmido", fontsize=8)
+        _virgula(topo)
+    _salvar(fig, arquivo)
 
 
-def grafico_smith(res, arquivo, titulo):
-    import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(6.2, 6.2))
-    t = np.linspace(0, 2 * np.pi, 400)
-    ax.plot(np.cos(t), np.sin(t), "k", lw=1)
-    for rr in [0.2, 0.5, 1, 2, 5]:  # círculos de resistência constante
-        c, raio = rr / (1 + rr), 1 / (1 + rr)
-        ax.plot(c + raio * np.cos(t), raio * np.sin(t), color="0.75", lw=0.6)
-    for xx in [0.2, 0.5, 1, 2, 5]:  # arcos de reatância constante
+def _grade_smith(ax):
+    """Carta de impedância normalizada: círculos de r, arcos de x e seus valores."""
+    from matplotlib.patches import Circle
+    borda = Circle((0, 0), 1, fill=False, lw=0.8, color="k", zorder=3)
+    ax.add_patch(borda)
+    fino = dict(fill=False, lw=0.45, color=COR_GRADE, zorder=1)
+    for r in VALORES_SMITH:
+        ax.add_patch(Circle((r / (1 + r), 0), 1 / (1 + r), **fino))
+        g = (r - 1) / (r + 1)
+        ax.text(g - 0.012, 0.012, _br(r, "g"), fontsize=6, color="0.4", ha="right", va="bottom",
+                rotation=90, zorder=2)
+    for x in VALORES_SMITH:
         for s in (1, -1):
-            z = 1j * s * xx + np.logspace(-3, 3, 400)
-            g = (z - 1) / (z + 1)
-            ax.plot(g.real, g.imag, color="0.75", lw=0.6)
-    ax.axhline(0, color="0.75", lw=0.6)
-    ax.plot(res.s11.real, res.s11.imag, "tab:blue", lw=2)
-    fr, _ = res.ressonancia()
-    for df in [-0.1, -0.05, 0, 0.05, 0.1]:
-        i = int(np.argmin(np.abs(res.f - fr - df)))
-        ax.plot(res.s11[i].real, res.s11[i].imag, "o", color="k" if df == 0 else "tab:red", ms=4)
-        ax.annotate(f"{res.f[i]:.3f}", (res.s11[i].real, res.s11[i].imag), fontsize=8,
-                    xytext=(4, 4), textcoords="offset points")
+            arco = ax.add_patch(Circle((1, s / x), 1 / x, **fino))
+            arco.set_clip_path(borda)
+            g = (1j * s * x - 1) / (1j * s * x + 1)
+            p = 1.045 * g
+            ha = "left" if g.real > 0.05 else "right" if g.real < -0.05 else "center"
+            va = "bottom" if g.imag > 0.05 else "top"
+            ax.text(p.real, p.imag, ("+" if s > 0 else "−") + "j" + _br(x, "g"),
+                    fontsize=6, color="0.4", ha=ha, va=va)
+    ax.plot([-1, 1], [0, 0], color=COR_GRADE, lw=0.45, zorder=1)
+    ax.text(-1.03, 0, "0", fontsize=6, color="0.4", ha="right", va="center")
+    ax.text(1.03, 0, r"$\infty$", fontsize=7, color="0.4", ha="left", va="center")
+
+
+def grafico_smith(res, arquivo, titulo=None):
+    """S11 na carta de Smith (Z0 = 50 ohm), com o círculo de -10 dB e a ressonância.
+
+    `titulo` fica só como argumento: a figura de publicação leva a legenda no texto.
+    """
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Circle
+    plt = _pyplot()
+    fig, ax = plt.subplots(figsize=(8.8 * CM, 8.8 * CM))
+    _grade_smith(ax)
+    raio_10db = 10 ** (-10 / 20)
+    ax.add_patch(Circle((0, 0), raio_10db, fill=False, lw=0.8, color=CORES[2],
+                        ls=(0, (4, 2)), zorder=2))
+
+    s = res.s11
+    ax.plot(s.real, s.imag, color=CORES[0], lw=1.4, zorder=4, solid_capstyle="round")
+
+    fr, smin = res.ressonancia()
+    perto = np.abs(res.f - fr) <= 0.1
+    centro = s[perto].mean()  # centro do laço da ressonância
+
+    # Cada rótulo procura, em volta do ponto, o lugar mais longe da curva, da borda da carta
+    # e dos rótulos já postos. Tamanhos aproximados em unidades de Gamma (fonte de 6,5 pt).
+    ocupado = [s, np.exp(2j * np.pi * np.linspace(0, 1, 361))]
+
+    def rotulo(i, texto):
+        w, h = 0.033 * len(texto), 0.075
+        saida = (s[i] - centro) / abs(s[i] - centro)
+        melhor = None
+        for d in np.exp(1j * np.radians(np.arange(0, 360, 15))):
+            ha = "left" if d.real > 0.38 else "right" if d.real < -0.38 else "center"
+            va = "bottom" if d.imag > 0.38 else "top" if d.imag < -0.38 else "center"
+            p = s[i] + 0.045 * d
+            c = complex(p.real + {"left": w / 2, "right": -w / 2, "center": 0}[ha],
+                        p.imag + {"bottom": h / 2, "top": -h / 2, "center": 0}[va])
+            pts = np.concatenate(ocupado)
+            folga = np.min(np.maximum(np.abs(pts.real - c.real) / (w / 2 + 0.02),
+                                      np.abs(pts.imag - c.imag) / (h / 2 + 0.02)))
+            nota = min(folga, 1.5) + 0.05 * (d * saida.conjugate()).real
+            if melhor is None or nota > melhor[0]:
+                melhor = (nota, p, ha, va, c)
+        _, p, ha, va, c = melhor
+        ax.text(p.real, p.imag, texto, fontsize=6.5, ha=ha, va=va, zorder=6)
+        caixa = np.mgrid[-1:1:5j, -1:1:3j]
+        ocupado.append((c.real + caixa[0] * w / 2 + 1j * (c.imag + caixa[1] * h / 2)).ravel())
+
+    # marcas a cada 50 MHz em volta da ressonância
+    for fm in np.round(np.arange(res.f[0], res.f[-1], 0.05), 2):
+        if not 0.015 <= abs(fm - fr) <= 0.1:
+            continue
+        i = int(np.argmin(np.abs(res.f - fm)))
+        ax.plot(s[i].real, s[i].imag, "o", color=CORES[0], ms=3.5, mec="white", mew=0.5, zorder=5)
+        rotulo(i, _br(fm, ".2f"))
+    # início e fim da varredura
+    for i in (0, len(s) - 1):
+        ax.plot(s[i].real, s[i].imag, "o", color="white", mec=CORES[0], ms=4, mew=1, zorder=5)
+        rotulo(i, f"{_br(res.f[i], '.1f')} GHz")
+    i0 = int(np.argmin(np.abs(res.f - fr)))
+    ax.plot(s[i0].real, s[i0].imag, "D", color=CORES[1], ms=5, mec="white", mew=0.6, zorder=6)
+
+    z = res.zin[i0]
+    legenda = [
+        Line2D([], [], color=CORES[0], lw=1.4,
+               label=rf"$S_{{11}}$ de {_br(res.f[0], 'g')} a {_br(res.f[-1], 'g')} GHz"
+                     " (marcas a cada 50 MHz)"),
+        Line2D([], [], color=CORES[1], marker="D", ls="none", ms=5, mec="white",
+               label=rf"$f_0$ = {_br(fr, '.3f')} GHz: $Z_\mathrm{{in}}$ = {_br(z.real, '.1f')} "
+                     rf"{'+' if z.imag >= 0 else '−'} j{_br(abs(z.imag), '.1f')} $\Omega$, "
+                     rf"$|S_{{11}}|$ = {_br(smin, '.1f')} dB"),
+        Line2D([], [], color=CORES[2], lw=0.8, ls=(0, (4, 2)),
+               label=r"$|S_{11}|$ = $-$10 dB (ROE = 1,92)"),
+    ]
+    ax.legend(handles=legenda, loc="upper center", bbox_to_anchor=(0.5, 0.0), fontsize=7,
+              handlelength=2.2, borderaxespad=0.2)
     ax.set_aspect("equal")
-    ax.set_xlim(-1.05, 1.05)
-    ax.set_ylim(-1.05, 1.05)
+    ax.set_xlim(-1.13, 1.13)
+    ax.set_ylim(-1.13, 1.13)
     ax.axis("off")
-    ax.set_title(f"{titulo}\n(S11 de {F_MIN:g} a {F_MAX:g} GHz, Z0 = 50 ohm, frequências em GHz)")
-    fig.tight_layout()
-    fig.savefig(arquivo, dpi=150)
-    plt.close(fig)
+    _salvar(fig, arquivo)
 
 
 def gravar_calibracao_csv(umidade, arquivo):
@@ -399,6 +574,12 @@ ROTULOS = {
     "er_4.2": "FR-4 com er = 4,2",
     "er_4.6": "FR-4 com er = 4,6",
     "desbaste_0.1": "fresa come 0,1 mm por borda",
+}
+
+ROTULOS_GRAFICO = {
+    "er_4.2": r"$\varepsilon_r$ = 4,2",
+    "er_4.6": r"$\varepsilon_r$ = 4,6",
+    "desbaste_0.1": "Desbaste de 0,1 mm por borda",
 }
 
 AGUA = [0.0, 0.02, 0.04, 0.06, 0.08, 0.10]  # fração de volume de água no polímero

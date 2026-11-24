@@ -33,7 +33,7 @@ O trabalho tem duas etapas:
 | `resultados/s11_amostra_seca.s1p` | S11 simulado sobre a amostra seca |
 | `resultados/calibracao_umidade.csv` | ressonância e S11 mínimo para cada fração de água |
 | `resultados/s11_ar_variacoes.csv`, `s11_amostra.csv` | todas as curvas simuladas, para planilha |
-| `resultados/*.png` | gráficos dos resultados esperados |
+| `resultados/*.png`, `resultados/*.pdf` | gráficos dos resultados esperados; o PDF é vetorial, para artigo ou relatório |
 | `comparar.py` | compara as suas medições (`.s1p`) com a simulação e estima a água |
 | `geometria.py`, `simular.py` | geram o Gerber e o desenho cotado e refazem a simulação |
 
