@@ -6,13 +6,16 @@ CNC, os resultados esperados e um roteiro de fabricação e medição.
 | Projeto | O que é | Etapas |
 |---|---|---|
 | [patch_2g45](patch_2g45) | sensor patch de 2,45 GHz para umidade em revestimento de polímero | simular, fabricar, medir no ar e sobre a amostra |
+| [patch_3g50](patch_3g50) | o mesmo sensor em 3,5 GHz, mais sensível à água | simular, fabricar, medir no ar e sobre a amostra |
 
 O instalador do openEMS Lab copia esta pasta para `Documentos/openEMS-notebooks/projetos`.
 Uma reinstalação só copia os projetos novos e nunca apaga o trabalho do aluno.
 
 ## Como montar um projeto novo
 
-Copie a pasta `patch_2g45` e mude os arquivos. Um projeto tem:
+Copie a pasta `patch_2g45` e mude os arquivos. Em `simular.py`, os valores que mudam com a
+frequência (faixa simulada, pulso, eixos dos gráficos e faixa de referência) ficam juntos no
+começo do arquivo. Um projeto tem:
 
 - `geometria.py`: as dimensões, numa fonte única, e a gravação do Gerber e do desenho
   cotado;

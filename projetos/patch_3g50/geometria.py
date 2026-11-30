@@ -1,7 +1,7 @@
 """Geometria do sensor patch de 3,5 GHz com alimentação por inset, em FR-4.
 
-Este arquivo é a fonte única das dimensões. O DXF, o Gerber, o desenho cotado e a
-simulação usam o mesmo polígono do cobre de cima.
+Este arquivo é a fonte única das dimensões. O Gerber, o desenho cotado e a simulação
+usam o mesmo polígono do cobre de cima.
 
 Sistema de coordenadas (mm), igual ao da simulação:
 
@@ -11,15 +11,15 @@ Sistema de coordenadas (mm), igual ao da simulação:
     z = h   cobre de cima (patch e linha)
 
 A placa vai de -placa_x/2 a +placa_x/2 em x e de -placa_y/2 a +placa_y/2 em y.
-O conector SMA fica na borda x = -placa_x/2. No DXF e no Gerber, a origem vai para o
-canto inferior esquerdo da placa, como é costume.
+O conector SMA fica na borda x = -placa_x/2. No Gerber, a origem vai para o canto
+inferior esquerdo da placa, como é costume.
 
-Rodar este arquivo grava o DXF, os Gerber em ./gerber e o desenho cotado em ./resultados:
+Rodar este arquivo grava os dois Gerber que o guia da CNC usa (./gerber) e o desenho
+cotado (./resultados):
 
     python geometria.py
 """
 
-import zipfile
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -34,14 +34,15 @@ NOME = "patch_3g50"
 class Antena:
     """Dimensões em mm. Os valores padrão são o projeto final.
 
-    O inset foi escolhido como compromisso entre o casamento no ar e sobre a
-    amostra seca (10 mm de polímero sobre metal, gap de 3 mm). Consulte
-    resultados/busca_geometria.md para as condições e limitações da busca.
+    L põe a ressonância em 3,5 GHz. O inset é um compromisso entre o casamento no ar
+    e sobre a amostra seca (10 mm de polímero sobre metal, gap de 3 mm), que é a
+    condição de uso do sensor: entre as profundidades testadas, 7,25 mm deixa S11
+    abaixo de -15 dB nos dois casos.
     """
 
     L: float = 20.0        # comprimento do patch (define a ressonância)
     W: float = 26.0        # largura do patch
-    inset: float = 7.25   # profundidade do recorte do inset, a partir da borda do patch
+    inset: float = 7.25    # profundidade do recorte do inset, a partir da borda do patch
     gap: float = 1.0       # folga entre a linha e o patch, dentro do inset
     linha_w: float = 3.0   # largura da linha de 50 ohm
     placa_x: float = 35.0
@@ -82,6 +83,20 @@ class Antena:
         w = self.W / 2
         return [(xe, -a), (xi, -a), (xi, -b), (xl, -b), (xl, -w), (xr, -w),
                 (xr, w), (xl, w), (xl, b), (xi, b), (xi, a), (xe, a)]
+
+    def marcas(self, lado=0.3, fora=0.75):
+        """Quatro quadrados de cobre fora da placa, um em cada canto.
+
+        Ficam `fora` mm além dos cantos, dentro do caminho da fresa de recorte (de 1,5 a 2 mm),
+        e saem com o recorte. Servem para o FlatCAM: a remoção de cobre (NCC) com "Itself"
+        limpa o fecho convexo do cobre. Com as marcas, este fecho cobre a placa inteira.
+        Não entram na simulação.
+        """
+        xs = (self.x_borda - fora, -self.x_borda + fora)
+        ys = (-self.placa_y / 2 - fora, self.placa_y / 2 + fora)
+        h = lado / 2
+        return [[(x - h, y - h), (x + h, y - h), (x + h, y + h), (x - h, y + h)]
+                for x in xs for y in ys]
 
     def com_desbaste(self, d):
         """Antena com o cobre de cima recuado `d` mm em todas as bordas.
@@ -151,95 +166,34 @@ def _regiao(pontos, dx, dy):
 
 
 def gravar_gerber(antena=None, pasta=None):
-    """Grava cobre de cima, cobre de baixo e contorno da placa. Retorna a lista de arquivos."""
+    """Grava os dois Gerber do guia da CNC. Retorna a lista de arquivos.
+
+    - F_Cu: o cobre de cima (patch e linha) e as quatro marcas de canto;
+    - Edge_Cuts: a placa (placa_x por placa_y) como uma região cheia. Com uma região, o
+      recorte retangular do FlatCAM usa exatamente estas medidas (com uma linha, ele soma
+      a largura da linha).
+
+    O cobre de baixo (plano de terra) fica inteiro e não tem arquivo.
+    """
     a = antena or Antena()
     pasta = Path(pasta or AQUI / "gerber")
     pasta.mkdir(parents=True, exist_ok=True)
     dx, dy = a.placa_x / 2, a.placa_y / 2  # origem no canto inferior esquerdo
     placa = [(-dx, -dy), (dx, -dy), (dx, dy), (-dx, dy)]
 
-    arquivos = {}
-    arquivos[f"{NOME}-F_Cu.gbr"] = (_cabecalho("Copper,L1,Top") + _regiao(a.poligono(), dx, dy)
-                                    + ["M02*"])
-    arquivos[f"{NOME}-B_Cu.gbr"] = (_cabecalho("Copper,L2,Bot") + _regiao(placa, dx, dy)
-                                    + ["M02*"])
-    contorno = _cabecalho("Profile,NP") + ["%ADD10C,0.100000*%", "D10*"]
-    for i, (x, y) in enumerate(placa + [placa[0]]):
-        contorno.append(f"X{_coord(x + dx)}Y{_coord(y + dy)}{'D02' if i == 0 else 'D01'}*")
-    arquivos[f"{NOME}-Edge_Cuts.gbr"] = contorno + ["M02*"]
-
+    cobre = _cabecalho("Copper,L1,Top") + _regiao(a.poligono(), dx, dy)
+    for marca in a.marcas():
+        cobre += _regiao(marca, dx, dy)
+    arquivos = {
+        f"{NOME}-F_Cu.gbr": cobre + ["M02*"],
+        f"{NOME}-Edge_Cuts.gbr": _cabecalho("Profile,NP") + _regiao(placa, dx, dy) + ["M02*"],
+    }
     gravados = []
     for nome, linhas in arquivos.items():
         caminho = pasta / nome
         caminho.write_text("\n".join(linhas) + "\n", encoding="ascii", newline="\n")
         gravados.append(caminho)
-
-    pacote = AQUI / f"{NOME}_gerber.zip"
-    with zipfile.ZipFile(pacote, "w", zipfile.ZIP_DEFLATED) as z:
-        for caminho in gravados:
-            z.write(caminho, caminho.name)
-    return gravados + [pacote]
-
-
-# ==================================================================== DXF
-
-CAMADAS_DXF = {  # nome: (cor ACI, descrição)
-    "CONTORNO_PLACA": (7, "contorno da placa: corte final"),
-    "COBRE_CIMA": (1, "cobre que fica na face de cima: patch e linha"),
-    "AREA_REMOVER": (5, "cobre que sai da face de cima: placa menos patch e linha"),
-}
-
-
-def _polilinha_dxf(camada, pontos):
-    """POLYLINE fechada do DXF R12 (forma que todos os programas de CAD e CAM leem)."""
-    g = ["0", "POLYLINE", "8", camada, "66", "1", "70", "1", "10", "0.0", "20", "0.0", "30", "0.0"]
-    for x, y in pontos:
-        g += ["0", "VERTEX", "8", camada, "10", f"{x:.4f}", "20", f"{y:.4f}", "30", "0.0"]
-    return g + ["0", "SEQEND", "8", camada]
-
-
-def gravar_dxf(antena=None, arquivo=None):
-    """Grava a face de cima em DXF R12, em mm, com a origem no canto inferior esquerdo.
-
-    O DXF só tem a geometria. Fresa, profundidade, avanço e compensação do raio da fresa
-    ficam no programa de CAM da máquina. Camadas:
-
-        CONTORNO_PLACA  retângulo da placa
-        COBRE_CIMA      contorno do patch com a linha (o cobre que fica)
-        AREA_REMOVER    placa menos o cobre que fica, num polígono só (a linha
-                        chega à borda, então a área não tem ilha)
-    """
-    a = antena or Antena()
-    dx, dy = a.placa_x / 2, a.placa_y / 2
-    cobre = [(x + dx, y + dy) for x, y in a.poligono()]
-    placa = [(0.0, 0.0), (a.placa_x, 0.0), (a.placa_x, a.placa_y), (0.0, a.placa_y)]
-    # cobre[0] e cobre[-1] são os cantos da linha na borda x = 0 (y de baixo e de cima)
-    remover = placa + list(reversed(cobre))
-
-    g = ["0", "SECTION", "2", "HEADER",
-         "9", "$ACADVER", "1", "AC1009",
-         "9", "$INSUNITS", "70", "4",
-         "9", "$MEASUREMENT", "70", "1",
-         "9", "$EXTMIN", "10", "0.0", "20", "0.0", "30", "0.0",
-         "9", "$EXTMAX", "10", f"{a.placa_x:.4f}", "20", f"{a.placa_y:.4f}", "30", "0.0",
-         "0", "ENDSEC",
-         "0", "SECTION", "2", "TABLES",
-         "0", "TABLE", "2", "LTYPE", "70", "1",
-         "0", "LTYPE", "2", "CONTINUOUS", "70", "0", "3", "Solid line", "72", "65", "73", "0",
-         "40", "0.0",
-         "0", "ENDTAB",
-         "0", "TABLE", "2", "LAYER", "70", str(len(CAMADAS_DXF))]
-    for nome, (cor, _) in CAMADAS_DXF.items():
-        g += ["0", "LAYER", "2", nome, "70", "0", "62", str(cor), "6", "CONTINUOUS"]
-    g += ["0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES"]
-    g += _polilinha_dxf("CONTORNO_PLACA", placa)
-    g += _polilinha_dxf("COBRE_CIMA", cobre)
-    g += _polilinha_dxf("AREA_REMOVER", remover)
-    g += ["0", "ENDSEC", "0", "EOF"]
-
-    arquivo = Path(arquivo or AQUI / f"{NOME}.dxf")
-    arquivo.write_text("\n".join(g) + "\n", encoding="ascii", newline="\n")
-    return arquivo
+    return gravados
 
 
 # ==================================================================== desenho cotado
@@ -254,6 +208,10 @@ def desenhar(antena=None, arquivo=None):
     ax.add_patch(Rectangle((a.x_borda, -a.placa_y / 2), a.placa_x, a.placa_y,
                            facecolor="#d9c89a", edgecolor="k", lw=1))
     ax.add_patch(Polygon(a.poligono(), closed=True, facecolor="#c87533", edgecolor="#7a3f12", lw=1))
+    for marca in a.marcas():
+        ax.add_patch(Polygon(marca, closed=True, facecolor="#c87533", edgecolor="#7a3f12", lw=0.5))
+    ax.annotate("marcas de canto\n(saem no recorte)", a.marcas()[3][2], (-a.x_borda - 6, a.placa_y / 2 + 3.2),
+                fontsize=8, ha="right", arrowprops=dict(arrowstyle="->", lw=0.8))
 
     fundo = dict(fc="white", ec="none", pad=1)
 
@@ -286,7 +244,7 @@ def desenhar(antena=None, arquivo=None):
                 arrowprops=dict(arrowstyle="->", lw=0.8))
 
     ax.plot(a.x_borda, -a.placa_y / 2, "ko", ms=4)
-    ax.annotate("origem do DXF (0, 0)", (a.x_borda, -a.placa_y / 2), (a.x_borda - 14, -a.placa_y / 2 - 3),
+    ax.annotate("origem (0, 0) do Gerber", (a.x_borda, -a.placa_y / 2), (a.x_borda - 14, -a.placa_y / 2 - 3),
                 fontsize=8)
     ax.set_xlim(a.x_borda - 15, -a.x_borda + 10)
     ax.set_ylim(-a.placa_y / 2 - 15, a.placa_y / 2 + 6)
@@ -307,7 +265,6 @@ def desenhar(antena=None, arquivo=None):
 if __name__ == "__main__":
     print("Fórmulas clássicas:", projeto_inicial())
     print("Projeto final:     ", Antena())
-    print("gravado:", gravar_dxf().relative_to(AQUI))
     for caminho in gravar_gerber():
         print("gravado:", caminho.relative_to(AQUI))
     print("gravado:", desenhar().relative_to(AQUI))

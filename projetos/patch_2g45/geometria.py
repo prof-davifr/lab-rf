@@ -168,9 +168,9 @@ def gravar_gerber(antena=None, pasta=None):
     """Grava os dois Gerber do guia da CNC. Retorna a lista de arquivos.
 
     - F_Cu: o cobre de cima (patch e linha) e as quatro marcas de canto;
-    - Edge_Cuts: a placa como uma região cheia de 45 x 32 mm. Com uma região, o recorte
-      retangular do FlatCAM usa exatamente estas medidas (com uma linha, ele soma a
-      largura da linha).
+    - Edge_Cuts: a placa (placa_x por placa_y) como uma região cheia. Com uma região, o
+      recorte retangular do FlatCAM usa exatamente estas medidas (com uma linha, ele soma
+      a largura da linha).
 
     O cobre de baixo (plano de terra) fica inteiro e não tem arquivo.
     """

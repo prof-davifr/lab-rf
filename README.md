@@ -16,6 +16,7 @@ simulação.
 | Projeto | O que é |
 |---|---|
 | [patch_2g45](projetos/patch_2g45) | sensor patch de 2,45 GHz em FR-4 (45 x 32 mm) que mede a umidade num revestimento de polímero sobre metal |
+| [patch_3g50](projetos/patch_3g50) | o mesmo sensor em 3,5 GHz (35 x 38 mm): mais sensível à água; precisa de um VNA que passe de 3 GHz |
 
 ## 1. Simular: instalar o openEMS Lab
 
