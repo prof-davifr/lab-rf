@@ -231,9 +231,15 @@ O instalador do openEMS Lab já copia esta pasta para
 terminal (File > New > Terminal), entre na pasta com `cd projetos/patch_2g45` e rode:
 
 ```bash
-python geometria.py      # Gerber e desenho cotado (alguns segundos)
-python simular.py        # 12 simulações e gráficos (de 30 a 90 minutos)
+python geometria.py            # Gerber e desenho cotado (alguns segundos)
+python simular.py              # 12 simulações e gráficos (de 30 a 90 minutos)
+python simular.py --etapa 1    # só a antena no ar: 4 simulações
+python simular.py --etapa 2    # só a antena sobre a amostra: 8 simulações
 ```
+
+O `simular.py` também grava o Gerber e o desenho cotado. Uma etapa sozinha grava as tabelas
+em `resultados/resumo_etapa1.md` ou `resumo_etapa2.md` e não mexe no `resumo.md` das duas
+etapas.
 
 Para mudar o sensor, mude os valores da classe `Antena` em `geometria.py`. Para mudar a
 amostra (espessura, er, gap), mude a classe `Amostra` em `simular.py`. A simulação e o Gerber

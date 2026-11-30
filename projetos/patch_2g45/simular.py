@@ -2,9 +2,12 @@
 
 Roda no openEMS Lab (o mesmo Python dos notebooks):
 
-    python simular.py
+    python simular.py              # as duas etapas (12 simulações)
+    python simular.py --etapa 1    # só a antena no ar (4 simulações)
+    python simular.py --etapa 2    # só a antena sobre a amostra (8 simulações)
 
 São 12 simulações, em duas etapas. Leva de 30 a 90 minutos, conforme o computador.
+Cada execução também grava o Gerber e o desenho cotado da antena simulada.
 
 Etapa 1, antena no ar: o projeto nominal e três variações de fabricação (er do
 FR-4 de 4,2 e 4,6 e a fresa que come 0,1 mm por borda). Serve para validar a placa.
@@ -37,14 +40,20 @@ from CSXCAD.SmoothMeshLines import SmoothMeshLines
 from openEMS import openEMS
 from openEMS.physical_constants import C0, EPS0
 
-from geometria import AQUI, Antena
+from geometria import AQUI, NOME, Antena, desenhar, gravar_gerber
 
+# Valores que mudam de um projeto para outro (frequência e gráficos)
+F_PROJETO = Antena.f_projeto  # GHz, frequência em que se calcula a permissividade da amostra
 F_MIN, F_MAX = 2.0, 3.0      # GHz, faixa dos resultados (igual à varredura sugerida no VNA)
 F0, FC = 2.5e9, 1.0e9        # pulso gaussiano: 1,5 a 3,5 GHz
+X_AR = (2.2, 2.7)            # GHz, eixo do gráfico da antena no ar
+X_AMOSTRA = (2.35, 2.55)     # GHz, eixo do gráfico da antena sobre a amostra
+FAIXA = (2.400, 2.4835, "Faixa ISM de 2,4 GHz")  # faixa de referência nos gráficos (ou None)
+
 MARGEM_AR = 40.0             # mm de ar entre a placa e o contorno
 RES_PLACA = 1.0              # mm, malha sobre a placa
 RES_FINA = 0.35              # mm, malha na região da linha e do inset
-RES_AR = C0 / 3.5e9 / 1e-3 / 20  # mm, lambda/20 na maior frequência do pulso
+RES_AR = C0 / (F0 + FC) / 1e-3 / 20  # mm, lambda/20 na maior frequência do pulso
 PASTA_RESULTADOS = AQUI / "resultados"
 
 
@@ -125,7 +134,7 @@ class Amostra:
     tand: float = 0.01
     agua: float = 0.0        # fração de volume de água
 
-    def permissividade(self, f_ghz=2.45):
+    def permissividade(self, f_ghz=F_PROJETO):
         """Permissividade complexa (e' - j e'') do polímero com a água."""
         ep = self.er * (1 - 1j * self.tand)
         raiz = (1 - self.agua) * np.sqrt(ep) + self.agua * np.sqrt(agua_debye(f_ghz))
@@ -259,7 +268,7 @@ def gravar_touchstone(res, arquivo, descricao):
     # o Touchstone é ASCII: tira os acentos do comentário
     descricao = unicodedata.normalize("NFKD", descricao).encode("ascii", "ignore").decode()
     with open(arquivo, "w", encoding="ascii", newline="\n") as fh:
-        fh.write(f"! S11 simulado (openEMS) da antena patch_2g45: {descricao}\n")
+        fh.write(f"! S11 simulado (openEMS) da antena {NOME}: {descricao}\n")
         fh.write("! referencia: borda da placa (entrada do SMA)\n")
         fh.write("# Hz S RI R 50\n")
         for fi, s in zip(res.f, res.s11):
@@ -288,7 +297,6 @@ def gravar_curvas_csv(resultados, arquivo):
 CM = 1 / 2.54                                    # polegadas por cm (figsize)
 CORES = ["#0072B2", "#D55E00", "#009E73"]        # Okabe-Ito: legíveis com daltonismo
 COR_GRADE = "0.80"
-ISM = (2.400, 2.4835)                            # GHz
 VALORES_SMITH = [0.2, 0.5, 1, 2, 5]              # círculos de r e arcos de x da carta
 
 
@@ -351,7 +359,8 @@ def _salvar(fig, arquivo):
 
 
 def _eixos_s11(ax, ymin, xlim):
-    ax.axvspan(*ISM, color="0.90", lw=0, zorder=0, label="Faixa ISM de 2,4 GHz")
+    if FAIXA:
+        ax.axvspan(FAIXA[0], FAIXA[1], color="0.90", lw=0, zorder=0, label=FAIXA[2])
     ax.axhline(-10, color="0.35", lw=0.6, ls=(0, (4, 3)), zorder=1)
     ax.set_xlabel("Frequência (GHz)")
     ax.set_ylabel(r"$|S_{11}|$ (dB)")
@@ -373,7 +382,7 @@ def grafico_ar(nominal, variacoes, arquivo):
                 label=ROTULOS_GRAFICO.get(r.nome, r.nome))
     ax.fill_between(nominal.f, todas.min(0), todas.max(0), color=CORES[0], alpha=0.10, lw=0,
                     zorder=2, label="Envoltória das variações")
-    _eixos_s11(ax, todas.min(), (2.2, 2.7))
+    _eixos_s11(ax, todas.min(), X_AR)
     ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=3, columnspacing=1.2)
     _salvar(fig, arquivo)
 
@@ -391,7 +400,7 @@ def grafico_umidade(umidade, gaps, arquivo):
         ax.plot(r.f, r.s11_db, color=cor, lw=1.0, ls=ls, zorder=3,
                 label=f"Seca, gap de {_br(r.amostra.gap, 'g')} mm")
     ymin = min(r.s11_db.min() for r in umidade + gaps)
-    _eixos_s11(ax, ymin, (2.35, 2.55))
+    _eixos_s11(ax, ymin, X_AMOSTRA)
     from matplotlib.ticker import MultipleLocator
     ax.xaxis.set_major_locator(MultipleLocator(0.05))
     ax.xaxis.set_minor_locator(MultipleLocator(0.01))
@@ -603,23 +612,23 @@ def _linha_tabela(rotulo, r, ref=None):
     return f"| {rotulo} | {fr:.3f}{desloc} | {smin:.1f} | {faixa} | {largura} |"
 
 
-def resumo(ar, var_ar, umidade, gaps, arquivo):
+def _secao_ar(ar, var_ar):
+    linhas = ["## Etapa 1: antena no ar", "",
+              "| Caso | Ressonância (GHz) | S11 mínimo (dB) | Faixa com S11 < -10 dB (GHz) | Largura (MHz) |",
+              "|---|---|---|---|---|",
+              _linha_tabela("nominal", ar)]
+    linhas += [_linha_tabela(ROTULOS[r.nome], r) for r in var_ar]
+    return linhas
+
+
+def _secao_amostra(umidade, gaps):
     seca = umidade[0]
     f_seca = seca.ressonancia()[0]
-    linhas = ["# Resultados simulados: patch_2g45", "",
-              f"Antena: {ar.antena}", "",
-              "Referência: borda da placa, na entrada do SMA. Faixa simulada: "
-              f"{F_MIN:g} a {F_MAX:g} GHz.", "",
-              "## Etapa 1: antena no ar", "",
-              "| Caso | Ressonância (GHz) | S11 mínimo (dB) | Faixa com S11 < -10 dB (GHz) | Largura (MHz) |",
-              "|---|---|---|---|---|"]
-    linhas.append(_linha_tabela("nominal", ar))
-    linhas += [_linha_tabela(ROTULOS[r.nome], r) for r in var_ar]
-    linhas += ["", "## Etapa 2: antena sobre o revestimento", "",
-               f"Amostra seca: {seca.amostra}.", "",
-               "| Água no polímero | er / tand do polímero | Ressonância (GHz) | Deslocamento (MHz) "
-               "| S11 mínimo (dB) | Faixa com S11 < -10 dB (GHz) | Largura (MHz) |",
-               "|---|---|---|---|---|---|---|"]
+    linhas = ["## Etapa 2: antena sobre o revestimento", "",
+              f"Amostra seca: {seca.amostra}.", "",
+              "| Água no polímero | er / tand do polímero | Ressonância (GHz) | Deslocamento (MHz) "
+              "| S11 mínimo (dB) | Faixa com S11 < -10 dB (GHz) | Largura (MHz) |",
+              "|---|---|---|---|---|---|---|"]
     for r in umidade:
         e = r.amostra.permissividade()
         rot = f"{100 * r.amostra.agua:g} % | {e.real:.2f} / {-e.imag / e.real:.3f}"
@@ -629,43 +638,81 @@ def resumo(ar, var_ar, umidade, gaps, arquivo):
                "| Faixa com S11 < -10 dB (GHz) | Largura (MHz) |", "|---|---|---|---|---|---|"]
     for r in gaps:
         linhas.append(_linha_tabela(f"{r.amostra.gap:g} mm", r, f_seca))
+    return linhas
+
+
+def resumo(ar, var_ar, umidade, gaps, arquivo):
+    """Grava o resumo das etapas que rodaram (`ar` ou `umidade` é None na etapa que não rodou)."""
+    antena = (ar or umidade[0]).antena
+    linhas = [f"# Resultados simulados: {NOME}", "",
+              f"Antena: {antena}", "",
+              "Referência: borda da placa, na entrada do SMA. Faixa simulada: "
+              f"{F_MIN:g} a {F_MAX:g} GHz.", ""]
+    if ar is not None:
+        linhas += _secao_ar(ar, var_ar)
+    if umidade is not None:
+        if ar is not None:
+            linhas.append("")
+        linhas += _secao_amostra(umidade, gaps)
     Path(arquivo).write_text("\n".join(linhas) + "\n", encoding="utf-8")
     print("\n".join(linhas))
 
 
-def main():
-    PASTA_RESULTADOS.mkdir(exist_ok=True)
-    a = Antena()
-    seca = Amostra()
-
-    ar = simular(a, "patch_2g45_ar")
+def etapa_ar(a, R):
+    """Etapa 1: antena no ar, o projeto nominal e três variações de fabricação."""
+    ar = simular(a, f"{NOME}_ar")
     ar.nome = "ar"
     var_ar = []
     for n, v in variacoes(a):
-        var_ar.append(simular(v, f"patch_2g45_ar_{n}"))
+        var_ar.append(simular(v, f"{NOME}_ar_{n}"))
         var_ar[-1].nome = n
+    gravar_touchstone(ar, R / "s11_ar.s1p", "antena no ar")
+    gravar_csv(ar, R / "s11_ar.csv")
+    gravar_curvas_csv([ar] + var_ar, R / "s11_ar_variacoes.csv")
+    grafico_ar(ar, var_ar, R / "s11_ar.png")
+    grafico_smith(ar, R / "smith_ar.png", "Antena no ar")
+    return ar, var_ar
+
+
+def etapa_amostra(a, R):
+    """Etapa 2: antena sobre o revestimento, com vários teores de água e dois gaps."""
+    seca = Amostra()
     umidade = []
     for v in AGUA:
-        umidade.append(simular(a, f"patch_2g45_agua_{100 * v:g}pct", amostra=replace(seca, agua=v)))
+        umidade.append(simular(a, f"{NOME}_agua_{100 * v:g}pct", amostra=replace(seca, agua=v)))
         umidade[-1].nome = f"agua_{100 * v:g}pct"
     gaps = []
     for g in GAPS:
-        gaps.append(simular(a, f"patch_2g45_seca_gap_{g:g}mm", amostra=replace(seca, gap=g)))
+        gaps.append(simular(a, f"{NOME}_seca_gap_{g:g}mm", amostra=replace(seca, gap=g)))
         gaps[-1].nome = f"seca_gap_{g:g}mm"
-
-    R = PASTA_RESULTADOS
-    gravar_touchstone(ar, R / "s11_ar.s1p", "antena no ar")
     gravar_touchstone(umidade[0], R / "s11_amostra_seca.s1p", str(seca))
-    gravar_csv(ar, R / "s11_ar.csv")
-    gravar_curvas_csv([ar] + var_ar, R / "s11_ar_variacoes.csv")
     gravar_curvas_csv(umidade + gaps, R / "s11_amostra.csv")
     gravar_calibracao_csv(umidade, R / "calibracao_umidade.csv")
-    grafico_ar(ar, var_ar, R / "s11_ar.png")
-    grafico_smith(ar, R / "smith_ar.png", "Antena no ar")
     grafico_smith(umidade[0], R / "smith_amostra_seca.png", "Antena sobre a amostra seca")
     grafico_umidade(umidade, gaps, R / "s11_amostra.png")
     grafico_calibracao(umidade, R / "calibracao_umidade.png")
-    resumo(ar, var_ar, umidade, gaps, R / "resumo.md")
+    return umidade, gaps
+
+
+def main(argv=None):
+    import argparse
+    p = argparse.ArgumentParser(description=f"Simula o {NOME} e grava os resultados em ./resultados.")
+    p.add_argument("--etapa", choices=["1", "2"],
+                   help="1: só a antena no ar; 2: só a antena sobre a amostra (padrão: as duas)")
+    etapa = p.parse_args(argv).etapa
+
+    R = PASTA_RESULTADOS
+    R.mkdir(exist_ok=True)
+    a = Antena()
+    gravar_gerber(a)
+    desenhar(a, R / "desenho_cotado.png")
+    ar = var_ar = umidade = gaps = None
+    if etapa in (None, "1"):
+        ar, var_ar = etapa_ar(a, R)
+    if etapa in (None, "2"):
+        umidade, gaps = etapa_amostra(a, R)
+    # uma etapa sozinha não sobrescreve o resumo.md das duas etapas
+    resumo(ar, var_ar, umidade, gaps, R / (f"resumo_etapa{etapa}.md" if etapa else "resumo.md"))
 
 
 if __name__ == "__main__":
