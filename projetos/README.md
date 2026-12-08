@@ -7,6 +7,7 @@ CNC, os resultados esperados e um roteiro de fabricação e medição.
 |---|---|---|
 | [patch_2g45](patch_2g45) | sensor patch de 2,45 GHz para umidade em revestimento de polímero | simular, fabricar, medir no ar e sobre a amostra |
 | [patch_3g50](patch_3g50) | o mesmo sensor em 3,5 GHz, mais sensível à água | simular, fabricar, medir no ar e sobre a amostra |
+| [patch_5g0](patch_5g0) | sensor patch de 5,0 GHz para umidade; projeto provisório, com convergência da malha ainda em estudo | simular e validar antes de fabricar e medir |
 
 O instalador do openEMS Lab copia esta pasta para `Documentos/openEMS-notebooks/projetos`.
 Uma reinstalação só copia os projetos novos e nunca apaga o trabalho do aluno.
