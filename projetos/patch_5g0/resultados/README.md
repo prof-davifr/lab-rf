@@ -4,6 +4,8 @@ Antena: Patch 5.0 GHz: L = 13.6 mm, W = 18.25 mm, inset = 5.1 mm, folga = 0.6 mm
 
 Referência: borda da placa, na entrada do SMA. Faixa simulada: 4 a 6 GHz.
 
+Estes resultados usam a malha padrão e são provisórios: a convergência em frequência ainda não foi confirmada. Investigue a malha antes de usar a geometria como projeto final de fabricação; veja o [README do projeto](../README.md).
+
 ## Etapa 1: antena no ar
 
 | Caso | Ressonância (GHz) | S11 mínimo (dB) | Faixa com S11 < -10 dB (GHz) | Largura (MHz) |

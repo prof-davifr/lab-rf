@@ -22,9 +22,9 @@ Essas dimensões são estimativas iniciais no ar. O plano de terra finito, o SMA
 
 ## Ajuste por simulação
 
-A geometria provisória usa L = 13,60 mm, W = 18,25 mm, inset = 5,10 mm, folga = 0,60 mm e linha de 3,00 mm. A busca conjunta no ar, com amostra seca e com 10% de água está em `busca/resultados.csv`. Com a malha padrão, os resultados completos estão em `resultados/resumo.md`.
+A geometria provisória usa L = 13,60 mm, W = 18,25 mm, inset = 5,10 mm, folga = 0,60 mm e linha de 3,00 mm. Os resultados disponíveis com a malha padrão estão em [resultados/README.md](resultados/README.md): o mínimo no ar é 5,081 GHz (S11 de −27,8 dB) e, sobre a amostra seca, 5,008 GHz (−11,1 dB). Com 10% de água, o mínimo é 4,723 GHz (−14,6 dB), um deslocamento de −285 MHz em relação à amostra seca.
 
-**Atenção: a solução não está convergida em frequência.** Ao reduzir as resoluções da malha da placa e do inset de 1,0/0,35 mm para 0,7/0,22 mm, o mínimo no ar mudou de 5,081 para 4,882 GHz e o da amostra seca de 5,009 para 4,835 GHz. Veja `busca/malha_fina.csv`. Não use este ajuste como projeto final de fabricação antes de investigar a malha e confirmar a convergência com mais resoluções. A folga reduzida e o efeito do desbaste também exigem verificação de fabricação.
+**Atenção: a convergência em frequência ainda não foi confirmada.** Em uma comparação com as resoluções da malha da placa e do inset reduzidas de 1,0/0,35 mm para 0,7/0,22 mm, os mínimos mudaram para 4,882 GHz no ar e 4,835 GHz sobre a amostra seca. Os arquivos dessa comparação não estão disponíveis no repositório. Não use este ajuste como projeto final de fabricação antes de investigar a malha e confirmar a convergência com mais resoluções. A folga reduzida e o efeito do desbaste também exigem verificação de fabricação.
 
 ## Arquivos e geração
 
@@ -57,4 +57,4 @@ python comparar.py --amostra seca.s1p
 python comparar.py --umidade seca.s1p umida.s1p
 ```
 
-Na estimativa de umidade, a referência é a medição da amostra seca e a curva é a calculada em `resultados/calibracao_umidade.csv`. Confirme a calibração com amostras de teor de água conhecido; o espaçamento e a distribuição da água influenciam a resposta. Os valores de ressonância, S11, sensibilidade e faixa útil devem ser obtidos por simulação e medição para este projeto de 5,0 GHz.
+Na estimativa de umidade, a referência é a medição da amostra seca e a curva é a calculada em `resultados/calibracao_umidade.csv`. Confirme a calibração com amostras de teor de água conhecido; o espaçamento e a distribuição da água influenciam a resposta. Os resultados simulados são provisórios e devem ser confirmados por convergência de malha e medição.
